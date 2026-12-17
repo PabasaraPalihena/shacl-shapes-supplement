@@ -1,0 +1,8 @@
+inst:Question_6_Shape a sh:NodeShape ;
+    rdfs:label "Is every stage label either A or B?" ;
+    sh:targetClass cmpo:PolishingStep ;
+    sh:property [
+        sh:path cmpo:stageLabel ;
+        sh:in ( "A" "B" ) ;
+        sh:message "Every stage label of a polishing step must be either 'A' or 'B'."
+    ] .

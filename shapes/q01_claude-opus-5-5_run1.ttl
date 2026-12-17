@@ -1,0 +1,16 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_1_Shape a sh:NodeShape ;
+    rdfs:label "Does every observation have exactly one sosa:observedProperty?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:property [
+        sh:path sosa:observedProperty ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "Each CMP observation must have exactly one sosa:observedProperty."
+    ] .

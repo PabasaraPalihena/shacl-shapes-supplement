@@ -1,0 +1,24 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_4_Shape a sh:NodeShape ;
+    rdfs:label "Does sosa:resultTime follow the same order as cmpo:rawTimestamp?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "sosa:resultTime must follow the same order as cmpo:rawTimestamp for CMP observations of the same polishing step." ;
+        sh:select """
+            SELECT $this ?other ?rawTimestamp ?otherRawTimestamp ?resultTime ?otherResultTime WHERE {
+                $this <https://example.org/cmpo#duringStep> ?step .
+                $this <https://example.org/cmpo#rawTimestamp> ?rawTimestamp .
+                $this <http://www.w3.org/ns/sosa/resultTime> ?resultTime .
+                ?other <https://example.org/cmpo#duringStep> ?step .
+                ?other <https://example.org/cmpo#rawTimestamp> ?otherRawTimestamp .
+                ?other <http://www.w3.org/ns/sosa/resultTime> ?otherResultTime .
+                FILTER (?this != ?other)
+                FILTER (?rawTimestamp < ?otherRawTimestamp && ?resultTime > ?otherResultTime)
+            }
+        """
+    ] .

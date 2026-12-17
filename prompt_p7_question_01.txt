@@ -1,0 +1,1443 @@
+=== SYSTEM ===
+You are a SHACL code generator. You output only valid Turtle (.ttl) code. You structure shapes correctly, attach rdfs:label for each rule, and never place sh:path directly inside a sh:NodeShape.
+
+=== USER ===
+You are a Semantic Web and SHACL developer. Turn the following plain-English data quality rule into a SHACL shape block in Turtle (.ttl) format that conforms to the provided RDF/OWL Ontology Schema.
+
+Rule to implement:
+- Does every observation have exactly one sosa:observedProperty?
+
+Instructions and Constraints:
+1. Output ONLY valid Turtle syntax. Do NOT write any explanations, markdown code fences, or text before/after the Turtle.
+2. Define common prefixes (if needed/used in this shape) but focus on producing the NodeShape/PropertyShape details:
+   @prefix sh: <http://www.w3.org/ns/shacl#> .
+   @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+   @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+   @prefix cmpo: <https://example.org/cmpo#> .
+   @prefix inst: <https://example.org/cmpo/instance/> .
+3. Name the shape URI specifically like `inst:Question_1_Shape` or similar.
+4. Include `rdfs:label "Does every observation have exactly one sosa:observedProperty?" ;` on the shape so the exact plain English rule/question is attached to the shape.
+5. Use only classes and properties that exist in the ontology schema or the standard vocabularies it uses.
+6. Add a descriptive sh:message matching the rule description.
+
+STRUCTURING SHAPES:
+A. A `sh:NodeShape` targets a class with `sh:targetClass`. A NodeShape can never be the subject of `sh:path`; always nest path constraints in `sh:property [ sh:path ... ]`. Example (property rule on a class):
+   inst:Question_1_Shape a sh:NodeShape ;
+       rdfs:label "Every CMP observation must be linked to exactly one polishing step." ;
+       sh:targetClass cmpo:CMPObservation ;
+       sh:property [
+           sh:path cmpo:duringStep ;
+           sh:minCount 1 ; sh:maxCount 1 ;
+           sh:class cmpo:PolishingStep ;
+           sh:message "Each CMP observation must be linked to exactly one polishing step."
+       ] .
+   An inverse property is written `sh:path [ sh:inversePath cmpo:duringStep ]`; `sh:inverseOf` does not exist in SHACL and makes the rule unusable. `sh:qualifiedValueShape` always comes with `sh:qualifiedMinCount` or `sh:qualifiedMaxCount`.
+B. MEASUREMENTS ARE OBSERVATIONS. If the ontology records values as observations (e.g. a subclass of sosa:Observation linked to a parameter via sosa:observedProperty and to its value via sosa:hasSimpleResult), then parameter classes such as Pressure or Velocity are NOT things that have values, and a rule about ONE kind of parameter ("pressure values must be positive", "slurry flow rates must be non-negative") must check ONLY observations whose sosa:observedProperty is that parameter or one of its subclasses. A plain `sh:property [ sh:path sosa:hasSimpleResult ... ]` on the observation class is WRONG for such a rule: it would check every observation of every parameter. Use a SPARQL constraint written with FULL IRIs (no prefixes inside the query) that selects only the violating observations:
+   inst:Question_2_Shape a sh:NodeShape ;
+       rdfs:label "Pressure values must be positive float values." ;
+       sh:targetClass cmpo:CMPObservation ;
+       sh:sparql [
+           a sh:SPARQLConstraint ;
+           sh:message "Pressure observation values must be positive floats." ;
+           sh:select """
+               SELECT $this ?value WHERE {
+                   $this <http://www.w3.org/ns/sosa/observedProperty> ?param .
+                   ?param <http://www.w3.org/2000/01/rdf-schema#subClassOf>* <https://example.org/cmpo#Pressure> .
+                   $this <http://www.w3.org/ns/sosa/hasSimpleResult> ?value .
+                   FILTER (datatype(?value) != <http://www.w3.org/2001/XMLSchema#float> || ?value <= 0)
+               }"""
+       ] .
+   Replace cmpo:Pressure with the parameter class the rule is about (find it in the ontology), and adapt the FILTER so it matches exactly the values that BREAK the rule.
+C. INSIDE sh:select NEVER use VALUES, MINUS or SERVICE: SHACL-SPARQL forbids them and the whole validation fails. For a rule about several classes, either write one shape per class or bind the class with a FILTER:
+       ?param <http://www.w3.org/2000/01/rdf-schema#subClassOf>* ?cls .
+       FILTER (?cls IN (<...#Pressure>, <...#Velocity>))
+   Inside sh:select write every IRI in full, in angle brackets: the Turtle @prefix lines do not apply inside the query and an undeclared prefix makes the rule unusable.
+   Use FILTER NOT EXISTS { ... } where you would have used MINUS. The whole condition of a FILTER goes inside one pair of parentheses: FILTER ( (?a != 0 && ?a != 1) || !isNumeric(?a) ), never FILTER (...) || (...).
+D. KEEP QUERIES CHEAP: the data has tens of thousands of observations. Start from $this and a specific predicate (never `$this a ?anyType` or `$this ?p ?o`). Never compare $this with every other instance of its class: a rule that compares two observations must join them through something they share (the same step, wafer or lot), otherwise it is quadratic and will time out. Prefer one property path (`<rdf:type>?/<rdfs:subClassOf>* <Class>`) over a UNION of two.
+
+ONTOLOGY SCHEMA:
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix ns1: <http://qudt.org/schema/qudt/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/cmpo> a owl:Ontology ;
+    rdfs:label "CMP Process Ontology (CMPO)"@en ;
+    rdfs:seeAlso sosa: .
+
+cmpo:AFMTool a owl:Class ;
+    rdfs:label "AFM Tool"@en ;
+    rdfs:subClassOf cmpo:MetrologyTool .
+
+cmpo:AbrasiveParticleSize a owl:Class ;
+    rdfs:label "Abrasive Particle Size"@en ;
+    rdfs:subClassOf cmpo:SlurryChemistryParameter .
+
+cmpo:AluminaAbrasive a owl:Class ;
+    rdfs:label "Alumina Abrasive"@en ;
+    rdfs:subClassOf cmpo:AbrasiveType .
+
+cmpo:Angstrom a cmpo:Unit ;
+    rdfs:label "Angstrom"@en ;
+    ns1:hasSymbol "Å" ;
+    owl:sameAs <http://qudt.org/vocab/unit/ANGSTROM> .
+
+cmpo:AverageRemovalRate a owl:Class ;
+    rdfs:label "Average Removal Rate"@en ;
+    rdfs:subClassOf cmpo:MaterialRemovalRate ;
+    skos:altLabel "AVG_REMOVAL_RATE"@en .
+
+cmpo:BackSide a owl:Class ;
+    rdfs:label "Back Side"@en ;
+    rdfs:subClassOf cmpo:WaferSide .
+
+cmpo:BackingFilm a owl:Class ;
+    rdfs:label "Backing Film"@en ;
+    rdfs:subClassOf cmpo:Consumable .
+
+cmpo:BackingFilmUsage a owl:Class ;
+    rdfs:label "Backing Film Usage"@en ;
+    rdfs:subClassOf cmpo:UsageParameter ;
+    skos:altLabel "USAGE_OF_BACKING_FILM"@en .
+
+cmpo:Bar a cmpo:Unit ;
+    rdfs:label "Bar"@en ;
+    ns1:hasSymbol "bar" ;
+    owl:sameAs <http://qudt.org/vocab/unit/BAR> .
+
+cmpo:Buffing a owl:Class ;
+    rdfs:label "Buffing"@en ;
+    rdfs:subClassOf cmpo:PolishingMode .
+
+cmpo:BulkRemoval a owl:Class ;
+    rdfs:label "Bulk Removal"@en ;
+    rdfs:subClassOf cmpo:PolishingMode .
+
+cmpo:CMPSensor a owl:Class ;
+    rdfs:label "CMP Sensor"@en ;
+    rdfs:subClassOf sosa:Sensor .
+
+cmpo:CarrierRotationSpeed a owl:Class ;
+    rdfs:label "Carrier Rotation Speed"@en ;
+    rdfs:subClassOf cmpo:Velocity ;
+    skos:altLabel "Carrier RPM"@en,
+        "HEAD_ROTATION"@en,
+        "Head Rotation"@en,
+        "Head Speed"@en .
+
+cmpo:CenterAirBagPressure a owl:Class ;
+    rdfs:label "Center Air Bag Pressure"@en ;
+    rdfs:subClassOf cmpo:Pressure ;
+    skos:altLabel "CENTER_AIR_BAG_PRESSURE"@en .
+
+cmpo:CenterAirBagZone a owl:Class ;
+    rdfs:label "Center Air Bag Zone"@en ;
+    rdfs:subClassOf cmpo:PressureZone .
+
+cmpo:CeriaAbrasive a owl:Class ;
+    rdfs:label "Ceria Abrasive"@en ;
+    rdfs:subClassOf cmpo:AbrasiveType .
+
+cmpo:CleaningAgent a owl:Class ;
+    rdfs:label "Cleaning Agent"@en ;
+    rdfs:subClassOf cmpo:Consumable .
+
+cmpo:CleanroomHumidity a owl:Class ;
+    rdfs:label "Cleanroom Humidity"@en ;
+    rdfs:subClassOf cmpo:EnvironmentalParameter ;
+    cmpo:canonicalUnit cmpo:Percent .
+
+cmpo:CleanroomTemperature a owl:Class ;
+    rdfs:label "Cleanroom Temperature"@en ;
+    rdfs:subClassOf cmpo:EnvironmentalParameter .
+
+cmpo:Clearing a owl:Class ;
+    rdfs:label "Clearing"@en ;
+    rdfs:subClassOf cmpo:PolishingMode .
+
+cmpo:Complexant a owl:Class ;
+    rdfs:label "Complexing Agent"@en ;
+    rdfs:subClassOf cmpo:ChemicalAdditive .
+
+cmpo:ConcentricGroove a owl:Class ;
+    rdfs:label "Concentric Groove"@en ;
+    rdfs:subClassOf cmpo:GroovePattern .
+
+cmpo:ConditionerPad a owl:Class ;
+    rdfs:label "Conditioner Pad"@en ;
+    rdfs:subClassOf cmpo:Consumable .
+
+cmpo:ConditionerTable a owl:Class ;
+    rdfs:label "Conditioner Table"@en ;
+    rdfs:subClassOf cmpo:ToolComponent ;
+    skos:altLabel "Dresser Table"@en .
+
+cmpo:ConditioningForce a owl:Class ;
+    rdfs:label "Conditioning Force"@en ;
+    rdfs:subClassOf cmpo:ConditioningParameter .
+
+cmpo:ConditioningRatio a owl:Class ;
+    rdfs:label "Conditioning Ratio"@en ;
+    rdfs:subClassOf cmpo:ConditioningParameter .
+
+cmpo:ConditioningSweepRate a owl:Class ;
+    rdfs:label "Conditioning Sweep Rate"@en ;
+    rdfs:subClassOf cmpo:ConditioningParameter .
+
+cmpo:ContactPressure a owl:Class ;
+    rdfs:label "Contact Pressure"@en ;
+    rdfs:subClassOf cmpo:Pressure .
+
+cmpo:ControlWafer a owl:Class ;
+    rdfs:label "Kontrollwafer"@de,
+        "Control Wafer"@en ;
+    rdfs:subClassOf cmpo:Wafer ;
+    skos:altLabel "K-Scheibe"@de .
+
+cmpo:Corrosion a owl:Class ;
+    rdfs:label "Corrosion"@en ;
+    rdfs:subClassOf cmpo:CMPDefect .
+
+cmpo:DiWater a owl:Class ;
+    rdfs:label "DI Water"@en ;
+    rdfs:subClassOf cmpo:Consumable .
+
+cmpo:Dishing a owl:Class ;
+    rdfs:label "Dishing"@en ;
+    rdfs:subClassOf cmpo:CMPDefect .
+
+cmpo:Downforce a owl:Class ;
+    rdfs:label "Downforce"@en ;
+    rdfs:subClassOf cmpo:Pressure ;
+    cmpo:canonicalUnit cmpo:Newton .
+
+cmpo:DresserTableUsage a owl:Class ;
+    rdfs:label "Dresser Table Usage"@en ;
+    rdfs:subClassOf cmpo:UsageParameter ;
+    skos:altLabel "USAGE_OF_DRESSER_TABLE"@en .
+
+cmpo:DresserUsage a owl:Class ;
+    rdfs:label "Dresser Usage"@en ;
+    rdfs:subClassOf cmpo:ConditioningParameter ;
+    skos:altLabel "USAGE_OF_DRESSER"@en,
+        "Usage Of Dresser"@en .
+
+cmpo:DressingWaterStatus a owl:Class ;
+    rdfs:label "Dressing Water Status"@en ;
+    rdfs:subClassOf cmpo:ConditioningParameter ;
+    skos:altLabel "Conditioner Rinse Water"@en,
+        "DRESSING_WATER_STATUS"@en .
+
+cmpo:DummyWafer a owl:Class ;
+    rdfs:label "Dummy Wafer"@en ;
+    rdfs:subClassOf cmpo:Wafer .
+
+cmpo:EdgeAirBagPressure a owl:Class ;
+    rdfs:label "Edge Air Bag Pressure"@en ;
+    rdfs:subClassOf cmpo:Pressure ;
+    skos:altLabel "EDGE_AIR_BAG_PRESSURE"@en .
+
+cmpo:EdgeAirBagZone a owl:Class ;
+    rdfs:label "Edge Air Bag Zone"@en ;
+    rdfs:subClassOf cmpo:PressureZone .
+
+cmpo:EllipsometerTool a owl:Class ;
+    rdfs:label "Ellipsometer"@en ;
+    rdfs:subClassOf cmpo:MetrologyTool .
+
+cmpo:EngineeringLot a owl:Class ;
+    rdfs:label "Engineering Lot"@en ;
+    rdfs:subClassOf cmpo:LotType .
+
+cmpo:Erosion a owl:Class ;
+    rdfs:label "Erosion"@en ;
+    rdfs:subClassOf cmpo:CMPDefect .
+
+cmpo:FTRTool a owl:Class ;
+    rdfs:label "FTR Tool"@en ;
+    rdfs:subClassOf cmpo:MetrologyTool .
+
+cmpo:FilmThickness a owl:Class ;
+    rdfs:label "Film Thickness"@en ;
+    rdfs:subClassOf cmpo:WaferQualityParameter ;
+    cmpo:canonicalUnit cmpo:Nanometer .
+
+cmpo:FinePolishing a owl:Class ;
+    rdfs:label "Fine Polishing"@en ;
+    rdfs:subClassOf cmpo:PolishingMode .
+
+cmpo:FrontSide a owl:Class ;
+    rdfs:label "Front Side"@en ;
+    rdfs:subClassOf cmpo:WaferSide .
+
+cmpo:ImpedanceEPD a owl:Class ;
+    rdfs:label "Impedance EPD"@en ;
+    rdfs:subClassOf cmpo:EPDMethod .
+
+cmpo:Inhibitor a owl:Class ;
+    rdfs:label "Corrosion Inhibitor"@en ;
+    rdfs:subClassOf cmpo:ChemicalAdditive .
+
+cmpo:IonicStrength a owl:Class ;
+    rdfs:label "Ionic Strength"@en ;
+    rdfs:subClassOf cmpo:SlurryChemistryParameter .
+
+cmpo:LinearCMPTool a owl:Class ;
+    rdfs:label "Linear CMP Tool"@en ;
+    rdfs:subClassOf cmpo:CMPToolType .
+
+cmpo:LinearMotion a owl:Class ;
+    rdfs:label "Linear Motion"@en ;
+    rdfs:subClassOf cmpo:MotionProfile .
+
+cmpo:MainOuterAirBagPressure a owl:Class ;
+    rdfs:label "Main Outer Air Bag Pressure"@en ;
+    rdfs:subClassOf cmpo:Pressure ;
+    skos:altLabel "MAIN_OUTER_AIR_BAG_PRESSURE"@en .
+
+cmpo:MainOuterAirBagZone a owl:Class ;
+    rdfs:label "Main Outer Air Bag Zone"@en ;
+    rdfs:subClassOf cmpo:PressureZone .
+
+cmpo:Membrane a owl:Class ;
+    rdfs:label "Membrane"@en ;
+    rdfs:subClassOf cmpo:Consumable .
+
+cmpo:MembraneUsage a owl:Class ;
+    rdfs:label "Membrane Usage"@en ;
+    rdfs:subClassOf cmpo:UsageParameter ;
+    skos:altLabel "USAGE_OF_MEMBRANE"@en .
+
+cmpo:MembraneZone a owl:Class ;
+    rdfs:label "Membrane Zone"@en ;
+    rdfs:subClassOf cmpo:PressureZone .
+
+cmpo:Micrometer a cmpo:Unit ;
+    rdfs:label "Micrometer"@en ;
+    ns1:hasSymbol "µm" ;
+    owl:sameAs <http://qudt.org/vocab/unit/MicroM> .
+
+cmpo:Millimeter a cmpo:Unit ;
+    rdfs:label "Millimeter"@en ;
+    ns1:hasSymbol "mm" ;
+    owl:sameAs <http://qudt.org/vocab/unit/MilliM> .
+
+cmpo:Minute a cmpo:Unit ;
+    rdfs:label "Minute"@en ;
+    ns1:hasSymbol "min" ;
+    owl:sameAs <http://qudt.org/vocab/unit/MIN> .
+
+cmpo:MotorCurrentEPD a owl:Class ;
+    rdfs:label "Motor Current EPD"@en ;
+    rdfs:subClassOf cmpo:EPDMethod .
+
+cmpo:OpticalEPD a owl:Class ;
+    rdfs:label "Optical EPD"@en ;
+    rdfs:subClassOf cmpo:EPDMethod .
+
+cmpo:OrbitalCMPTool a owl:Class ;
+    rdfs:label "Orbital CMP Tool"@en ;
+    rdfs:subClassOf cmpo:CMPToolType .
+
+cmpo:OrbitalMotion a owl:Class ;
+    rdfs:label "Orbital Motion"@en ;
+    rdfs:subClassOf cmpo:MotionProfile .
+
+cmpo:Overpolish a owl:Class ;
+    rdfs:label "Overpolish"@en ;
+    rdfs:subClassOf cmpo:CMPDefect .
+
+cmpo:Oxidizer a owl:Class ;
+    rdfs:label "Oxidizer"@en ;
+    rdfs:subClassOf cmpo:ChemicalAdditive .
+
+cmpo:PadTemperature a owl:Class ;
+    rdfs:label "Pad Temperature"@en ;
+    rdfs:subClassOf cmpo:Temperature .
+
+cmpo:ParticleConcentration a owl:Class ;
+    rdfs:label "Particle Concentration"@en ;
+    rdfs:subClassOf cmpo:SlurryChemistryParameter .
+
+cmpo:PerforatedPad a owl:Class ;
+    rdfs:label "Perforated Pad"@en ;
+    rdfs:subClassOf cmpo:GroovePattern .
+
+cmpo:PlatenRotationSpeed a owl:Class ;
+    rdfs:label "Platen Rotation Speed"@en ;
+    rdfs:subClassOf cmpo:Velocity ;
+    skos:altLabel "Polishing Table Rotation"@en,
+        "STAGE_ROTATION"@en,
+        "Stage Rotation"@en .
+
+cmpo:PolishingTableUsage a owl:Class ;
+    rdfs:label "Polishing Table Usage"@en ;
+    rdfs:subClassOf cmpo:UsageParameter ;
+    skos:altLabel "USAGE_OF_POLISHING_TABLE"@en .
+
+cmpo:PressurizedChamberPressure a owl:Class ;
+    rdfs:label "Pressurized Chamber Pressure"@en ;
+    rdfs:subClassOf cmpo:Pressure ;
+    skos:altLabel "PRESSURIZED_CHAMBER_PRESSURE"@en .
+
+cmpo:PressurizedSheet a owl:Class ;
+    rdfs:label "Pressurized Sheet"@en ;
+    rdfs:subClassOf cmpo:Consumable .
+
+cmpo:PressurizedSheetUsage a owl:Class ;
+    rdfs:label "Pressurized Sheet Usage"@en ;
+    rdfs:subClassOf cmpo:UsageParameter ;
+    skos:altLabel "USAGE_OF_PRESSURIZED_SHEET"@en .
+
+cmpo:PrimaryFlat a owl:Class ;
+    rdfs:label "Primary Flat"@en ;
+    rdfs:subClassOf cmpo:WaferNotch .
+
+cmpo:ProcessOwner a owl:Class ;
+    rdfs:label "Prozessverantwortlicher"@de,
+        "Process Owner"@en ;
+    rdfs:subClassOf cmpo:Role ;
+    skos:altLabel "Operator"@en,
+        "Tool Expert"@en .
+
+cmpo:ProductionLot a owl:Class ;
+    rdfs:label "Production Lot"@en ;
+    rdfs:subClassOf cmpo:LotType .
+
+cmpo:ProfilometerTool a owl:Class ;
+    rdfs:label "Profilometer"@en ;
+    rdfs:subClassOf cmpo:MetrologyTool .
+
+cmpo:ProjectOwner a owl:Class ;
+    rdfs:label "Projektverantwortlicher"@de,
+        "Project Owner"@en ;
+    rdfs:subClassOf cmpo:Role ;
+    skos:altLabel "Lot Owner"@en .
+
+cmpo:QualificationLot a owl:Class ;
+    rdfs:label "Qualification Lot"@en ;
+    rdfs:subClassOf cmpo:LotType .
+
+cmpo:RelativeVelocity a owl:Class ;
+    rdfs:label "Relative Velocity"@en ;
+    rdfs:subClassOf cmpo:Velocity ;
+    cmpo:canonicalUnit cmpo:MeterPerSecond .
+
+cmpo:RetainingRing a owl:Class ;
+    rdfs:label "Retaining Ring"@en ;
+    rdfs:subClassOf cmpo:Consumable ;
+    skos:altLabel "Retainer Ring"@en .
+
+cmpo:RetainingRingPressure a owl:Class ;
+    rdfs:label "Retaining Ring Pressure"@en ;
+    rdfs:subClassOf cmpo:Pressure ;
+    skos:altLabel "RETAINER_RING_PRESSURE"@en .
+
+cmpo:RetainingRingZone a owl:Class ;
+    rdfs:label "Retaining Ring Zone"@en ;
+    rdfs:subClassOf cmpo:PressureZone .
+
+cmpo:RippleAirBagPressure a owl:Class ;
+    rdfs:label "Ripple Air Bag Pressure"@en ;
+    rdfs:subClassOf cmpo:Pressure ;
+    skos:altLabel "RIPPLE_AIR_BAG_PRESSURE"@en .
+
+cmpo:RippleAirBagZone a owl:Class ;
+    rdfs:label "Ripple Air Bag Zone"@en ;
+    rdfs:subClassOf cmpo:PressureZone .
+
+cmpo:RotaryCMPTool a owl:Class ;
+    rdfs:label "Rotary CMP Tool"@en ;
+    rdfs:subClassOf cmpo:CMPToolType .
+
+cmpo:SEMTool a owl:Class ;
+    rdfs:label "SEM Tool"@en ;
+    rdfs:subClassOf cmpo:MetrologyTool .
+
+cmpo:Scratch a owl:Class ;
+    rdfs:label "Scratch"@en ;
+    rdfs:subClassOf cmpo:CMPDefect .
+
+cmpo:Second a cmpo:Unit ;
+    rdfs:label "Second"@en ;
+    ns1:hasSymbol "s" ;
+    owl:sameAs <http://qudt.org/vocab/unit/SEC> .
+
+cmpo:SilicaAbrasive a owl:Class ;
+    rdfs:label "Silica Abrasive"@en ;
+    rdfs:subClassOf cmpo:AbrasiveType .
+
+cmpo:SlurryFlowLineA a owl:Class ;
+    rdfs:label "Slurry Flow Line A"@en ;
+    rdfs:subClassOf cmpo:SlurryFlowRate ;
+    skos:altLabel "SLURRY_FLOW_LINE_A"@en .
+
+cmpo:SlurryFlowLineB a owl:Class ;
+    rdfs:label "Slurry Flow Line B"@en ;
+    rdfs:subClassOf cmpo:SlurryFlowRate ;
+    skos:altLabel "SLURRY_FLOW_LINE_B"@en .
+
+cmpo:SlurryFlowLineC a owl:Class ;
+    rdfs:label "Slurry Flow Line C"@en ;
+    rdfs:subClassOf cmpo:SlurryFlowRate ;
+    skos:altLabel "SLURRY_FLOW_LINE_C"@en .
+
+cmpo:SlurryPH a owl:Class ;
+    rdfs:label "Slurry pH"@en ;
+    rdfs:subClassOf cmpo:SlurryChemistryParameter .
+
+cmpo:SlurryViscosity a owl:Class ;
+    rdfs:label "Slurry Viscosity"@en ;
+    rdfs:subClassOf cmpo:SlurryChemistryParameter .
+
+cmpo:SolidContent a owl:Class ;
+    rdfs:label "Solid Content"@en ;
+    rdfs:subClassOf cmpo:SlurryChemistryParameter .
+
+cmpo:SpiralGroove a owl:Class ;
+    rdfs:label "Spiral Groove"@en ;
+    rdfs:subClassOf cmpo:GroovePattern .
+
+cmpo:StructuredWafer a owl:Class ;
+    rdfs:label "Structured Wafer"@en ;
+    rdfs:subClassOf cmpo:Wafer .
+
+cmpo:SurfaceRoughness a owl:Class ;
+    rdfs:label "Surface Roughness"@en ;
+    rdfs:subClassOf cmpo:WaferQualityParameter .
+
+cmpo:Surfactant a owl:Class ;
+    rdfs:label "Surfactant"@en ;
+    rdfs:subClassOf cmpo:ChemicalAdditive .
+
+cmpo:Underpolish a owl:Class ;
+    rdfs:label "Underpolish"@en ;
+    rdfs:subClassOf cmpo:CMPDefect .
+
+cmpo:VNotch a owl:Class ;
+    rdfs:label "V-Notch"@en ;
+    rdfs:subClassOf cmpo:WaferNotch .
+
+cmpo:WaferRotationSpeed a owl:Class ;
+    rdfs:label "Wafer Rotation Speed"@en ;
+    rdfs:subClassOf cmpo:Velocity ;
+    skos:altLabel "WAFER_ROTATION"@en .
+
+cmpo:WaferStatus a owl:Class ;
+    rdfs:label "Wafer Status"@en .
+
+cmpo:WaferToWaferUniformity a owl:Class ;
+    rdfs:label "Wafer-to-Wafer Uniformity"@en ;
+    rdfs:subClassOf cmpo:WaferQualityParameter ;
+    skos:altLabel "WTWU"@en ;
+    cmpo:canonicalUnit cmpo:Percent .
+
+cmpo:WithinWaferNonUniformity a owl:Class ;
+    rdfs:label "Within-Wafer Non-Uniformity"@en ;
+    rdfs:subClassOf cmpo:WaferQualityParameter ;
+    skos:altLabel "WIWNU"@en ;
+    cmpo:canonicalUnit cmpo:Percent .
+
+cmpo:XYGroove a owl:Class ;
+    rdfs:label "XY Groove"@en ;
+    rdfs:subClassOf cmpo:GroovePattern .
+
+cmpo:ZetaPotential a owl:Class ;
+    rdfs:label "Zeta Potential"@en ;
+    rdfs:subClassOf cmpo:SlurryChemistryParameter .
+
+cmpo:actualRemovalAmount a owl:DatatypeProperty ;
+    rdfs:label "actual removal amount"@en ;
+    rdfs:domain cmpo:WaferState ;
+    rdfs:range xsd:float .
+
+cmpo:additiveConcentration a owl:DatatypeProperty ;
+    rdfs:label "additive concentration"@en ;
+    rdfs:domain cmpo:ChemicalAdditive ;
+    rdfs:range xsd:float .
+
+cmpo:agentName a owl:DatatypeProperty ;
+    rdfs:label "agent name"@en ;
+    rdfs:domain cmpo:Agent ;
+    rdfs:range xsd:string .
+
+cmpo:belongsToProject a owl:ObjectProperty ;
+    rdfs:label "belongs to project"@en ;
+    rdfs:domain cmpo:Lot ;
+    rdfs:range cmpo:Project .
+
+cmpo:canonicalUnit a owl:ObjectProperty ;
+    rdfs:label "canonical unit"@en ;
+    rdfs:domain cmpo:CMPParameter ;
+    rdfs:range cmpo:Unit .
+
+cmpo:chamberNumber a owl:DatatypeProperty ;
+    rdfs:label "chamber number"@en ;
+    rdfs:domain cmpo:Chamber ;
+    rdfs:range xsd:integer ;
+    skos:altLabel "CHAMBER"@en .
+
+cmpo:cleaningDuration a owl:DatatypeProperty ;
+    rdfs:label "cleaning duration"@en ;
+    rdfs:domain cmpo:PostCMPCleaning ;
+    rdfs:range xsd:float .
+
+cmpo:cleaningTemperature a owl:DatatypeProperty ;
+    rdfs:label "cleaning temperature"@en ;
+    rdfs:domain cmpo:PostCMPCleaning ;
+    rdfs:range xsd:float .
+
+cmpo:conditioningMode a owl:DatatypeProperty ;
+    rdfs:label "conditioning mode"@en ;
+    rdfs:domain cmpo:Conditioner ;
+    rdfs:range xsd:string .
+
+cmpo:conditionsPad a owl:ObjectProperty ;
+    rdfs:label "conditions pad"@en ;
+    rdfs:domain cmpo:Conditioner ;
+    rdfs:range cmpo:PolishingPad .
+
+cmpo:defectArea a owl:DatatypeProperty ;
+    rdfs:label "defect area"@en ;
+    rdfs:domain cmpo:DefectType ;
+    rdfs:range xsd:float .
+
+cmpo:derivationFormula a owl:DatatypeProperty ;
+    rdfs:label "derivation formula"@en ;
+    rdfs:domain cmpo:PrestonModel ;
+    rdfs:range xsd:string .
+
+cmpo:diameter a owl:DatatypeProperty ;
+    rdfs:label "diameter"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range xsd:float .
+
+cmpo:discDiamondGrade a owl:DatatypeProperty ;
+    rdfs:label "disc diamond grade"@en ;
+    rdfs:domain cmpo:ConditionerDisc ;
+    rdfs:range xsd:string .
+
+cmpo:duringStep a owl:ObjectProperty ;
+    rdfs:label "during step"@en ;
+    rdfs:domain cmpo:CMPObservation ;
+    rdfs:range cmpo:PolishingStep .
+
+cmpo:dwellTime a owl:DatatypeProperty ;
+    rdfs:label "dwell time"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range xsd:float .
+
+cmpo:edgeExclusion a owl:DatatypeProperty ;
+    rdfs:label "edge exclusion"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range xsd:float .
+
+cmpo:epdThreshold a owl:DatatypeProperty ;
+    rdfs:label "EPD threshold"@en ;
+    rdfs:domain cmpo:EndPointDetection ;
+    rdfs:range xsd:float .
+
+cmpo:executedOn a owl:ObjectProperty ;
+    rdfs:label "executed on"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:Tool .
+
+cmpo:grooveDepth a owl:DatatypeProperty ;
+    rdfs:label "groove depth"@en ;
+    rdfs:domain cmpo:GroovePattern ;
+    rdfs:range xsd:float .
+
+cmpo:grooveWidth a owl:DatatypeProperty ;
+    rdfs:label "groove width"@en ;
+    rdfs:domain cmpo:GroovePattern ;
+    rdfs:range xsd:float .
+
+cmpo:hasAbrasiveType a owl:ObjectProperty ;
+    rdfs:label "has abrasive type"@en ;
+    rdfs:domain cmpo:Slurry ;
+    rdfs:range cmpo:AbrasiveType .
+
+cmpo:hasAdditive a owl:ObjectProperty ;
+    rdfs:label "has additive"@en ;
+    rdfs:domain cmpo:Slurry ;
+    rdfs:range cmpo:ChemicalAdditive .
+
+cmpo:hasChemistry a owl:ObjectProperty ;
+    rdfs:label "has chemistry"@en ;
+    rdfs:domain cmpo:Slurry ;
+    rdfs:range cmpo:SlurryChemistry .
+
+cmpo:hasCleaningStep a owl:ObjectProperty ;
+    rdfs:label "has cleaning step"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:PostCMPCleaning .
+
+cmpo:hasConditionerDisc a owl:ObjectProperty ;
+    rdfs:label "has conditioner disc"@en ;
+    rdfs:domain cmpo:Conditioner ;
+    rdfs:range cmpo:ConditionerDisc .
+
+cmpo:hasDefectType a owl:ObjectProperty ;
+    rdfs:label "has defect type"@en ;
+    rdfs:domain cmpo:WaferState ;
+    rdfs:range cmpo:DefectType .
+
+cmpo:hasFeedbackParameter a owl:ObjectProperty ;
+    rdfs:label "has feedback parameter"@en ;
+    rdfs:domain cmpo:RunToRunControl ;
+    rdfs:range cmpo:CMPParameter .
+
+cmpo:hasFeedforwardParameter a owl:ObjectProperty ;
+    rdfs:label "has feedforward parameter"@en ;
+    rdfs:domain cmpo:RunToRunControl ;
+    rdfs:range cmpo:CMPParameter .
+
+cmpo:hasGroovePattern a owl:ObjectProperty ;
+    rdfs:label "has groove pattern"@en ;
+    rdfs:domain cmpo:PolishingPad ;
+    rdfs:range cmpo:GroovePattern .
+
+cmpo:hasIndexValue a owl:DatatypeProperty,
+        owl:FunctionalProperty ;
+    rdfs:label "has index value"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range xsd:integer .
+
+cmpo:hasInput a owl:ObjectProperty ;
+    rdfs:label "has input"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:Wafer .
+
+cmpo:hasLayer a owl:ObjectProperty ;
+    rdfs:label "has layer"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range cmpo:Layer .
+
+cmpo:hasLifetime a owl:DatatypeProperty ;
+    rdfs:label "has lifetime"@en ;
+    rdfs:domain cmpo:Consumable ;
+    rdfs:range xsd:string .
+
+cmpo:hasLotNumber a owl:DatatypeProperty,
+        owl:FunctionalProperty ;
+    rdfs:label "has lot number"@en ;
+    rdfs:domain cmpo:Lot ;
+    rdfs:range xsd:string .
+
+cmpo:hasLotType a owl:ObjectProperty ;
+    rdfs:label "has lot type"@en ;
+    rdfs:domain cmpo:Lot ;
+    rdfs:range cmpo:LotType .
+
+cmpo:hasMaterial a owl:ObjectProperty ;
+    rdfs:label "has material"@en ;
+    rdfs:domain cmpo:Layer ;
+    rdfs:range cmpo:Material .
+
+cmpo:hasMaterialName a owl:DatatypeProperty ;
+    rdfs:label "has material name"@en ;
+    rdfs:domain cmpo:Material ;
+    rdfs:range xsd:string .
+
+cmpo:hasMotionProfile a owl:ObjectProperty ;
+    rdfs:label "has motion profile"@en ;
+    rdfs:domain cmpo:Carrier ;
+    rdfs:range cmpo:MotionProfile .
+
+cmpo:hasNextStep a owl:ObjectProperty ;
+    rdfs:label "has next step"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:PolishingStep .
+
+cmpo:hasNotch a owl:ObjectProperty ;
+    rdfs:label "has notch"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range cmpo:WaferNotch .
+
+cmpo:hasOrientation a owl:ObjectProperty ;
+    rdfs:label "has orientation"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range cmpo:CrystallographicOrientation .
+
+cmpo:hasOutput a owl:ObjectProperty ;
+    rdfs:label "has output"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:Wafer .
+
+cmpo:hasPolishingMode a owl:ObjectProperty ;
+    rdfs:label "has polishing mode"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:PolishingMode .
+
+cmpo:hasPolishingPad a owl:ObjectProperty ;
+    rdfs:label "has polishing pad"@en ;
+    rdfs:domain cmpo:Platen ;
+    rdfs:range cmpo:PolishingPad ;
+    owl:inverseOf cmpo:isMountedOn .
+
+cmpo:hasProcessWindow a owl:ObjectProperty ;
+    rdfs:label "has process window"@en ;
+    rdfs:domain cmpo:CMPParameter ;
+    rdfs:range cmpo:ProcessWindow .
+
+cmpo:hasProjectName a owl:DatatypeProperty ;
+    rdfs:label "has project name"@en ;
+    rdfs:domain cmpo:Project ;
+    rdfs:range xsd:string .
+
+cmpo:hasRole a owl:ObjectProperty ;
+    rdfs:label "has role"@en ;
+    rdfs:domain cmpo:Agent ;
+    rdfs:range cmpo:Role .
+
+cmpo:hasSPCLimit a owl:ObjectProperty ;
+    rdfs:label "has SPC limit"@en ;
+    rdfs:domain cmpo:CMPParameter ;
+    rdfs:range cmpo:SPCLimit .
+
+cmpo:hasSelectivity a owl:ObjectProperty ;
+    rdfs:label "has selectivity"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:MaterialSelectivity .
+
+cmpo:hasSetPointInstruction a owl:ObjectProperty ;
+    rdfs:label "has set-point instruction"@en ;
+    rdfs:domain cmpo:Recipe ;
+    rdfs:range cmpo:SetPoint .
+
+cmpo:hasStatus a owl:DatatypeProperty ;
+    rdfs:label "has status"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range xsd:string .
+
+cmpo:hasSubstrate a owl:ObjectProperty ;
+    rdfs:label "has substrate"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range cmpo:Material .
+
+cmpo:hasToolComponent a owl:ObjectProperty ;
+    rdfs:label "has tool component"@en ;
+    rdfs:domain cmpo:Tool ;
+    rdfs:range cmpo:ToolComponent .
+
+cmpo:hasToolType a owl:ObjectProperty ;
+    rdfs:label "has tool type"@en ;
+    rdfs:domain cmpo:Tool ;
+    rdfs:range cmpo:CMPToolType .
+
+cmpo:hasWaferId a owl:DatatypeProperty,
+        owl:FunctionalProperty ;
+    rdfs:label "has wafer ID"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range xsd:string ;
+    skos:altLabel "WAFER_ID"@en .
+
+cmpo:isDeliveredBy a owl:ObjectProperty ;
+    rdfs:label "is delivered by"@en ;
+    rdfs:range cmpo:SlurryPipe .
+
+cmpo:isPartOfLot a owl:ObjectProperty ;
+    rdfs:label "is part of lot"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range cmpo:Lot .
+
+cmpo:isSpecifiedBy a owl:ObjectProperty ;
+    rdfs:label "is specified by"@en ;
+    rdfs:domain cmpo:Wafer ;
+    rdfs:range cmpo:ProcessCard .
+
+cmpo:isStateOf a owl:ObjectProperty ;
+    rdfs:label "is state of"@en ;
+    rdfs:domain cmpo:WaferState ;
+    rdfs:range cmpo:Wafer .
+
+cmpo:lotSize a owl:DatatypeProperty ;
+    rdfs:label "lot size"@en ;
+    rdfs:domain cmpo:Lot ;
+    rdfs:range xsd:integer .
+
+cmpo:lowerControlLimit a owl:DatatypeProperty ;
+    rdfs:label "lower control limit"@en ;
+    rdfs:domain cmpo:SPCLimit ;
+    rdfs:range xsd:float .
+
+cmpo:lowerSpecLimit a owl:DatatypeProperty ;
+    rdfs:label "lower specification limit"@en ;
+    rdfs:domain cmpo:SPCLimit ;
+    rdfs:range xsd:float .
+
+cmpo:machineDataId a owl:DatatypeProperty ;
+    rdfs:label "machine data ID"@en ;
+    rdfs:domain cmpo:CMPObservation ;
+    rdfs:range xsd:integer ;
+    skos:altLabel "MACHINE_DATA"@en .
+
+cmpo:madeOnPlatform a owl:ObjectProperty ;
+    rdfs:label "made on platform"@en ;
+    rdfs:domain cmpo:CMPObservation ;
+    rdfs:range cmpo:Equipment ;
+    rdfs:seeAlso sosa:madeBySensor .
+
+cmpo:orientationPlane a owl:DatatypeProperty ;
+    rdfs:label "orientation plane"@en ;
+    rdfs:domain cmpo:CrystallographicOrientation ;
+    rdfs:range xsd:string .
+
+cmpo:padCompressibility a owl:DatatypeProperty ;
+    rdfs:label "pad compressibility"@en ;
+    rdfs:domain cmpo:PolishingPad ;
+    rdfs:range xsd:float .
+
+cmpo:padHardness a owl:DatatypeProperty ;
+    rdfs:label "pad hardness"@en ;
+    rdfs:domain cmpo:PolishingPad ;
+    rdfs:range xsd:float .
+
+cmpo:padLifetimeMinutes a owl:DatatypeProperty ;
+    rdfs:label "pad lifetime minutes"@en ;
+    rdfs:domain cmpo:PolishingPad ;
+    rdfs:range xsd:float .
+
+cmpo:padLifetimeWaferCount a owl:DatatypeProperty ;
+    rdfs:label "pad lifetime wafer count"@en ;
+    rdfs:domain cmpo:PolishingPad ;
+    rdfs:range xsd:integer .
+
+cmpo:padType a owl:DatatypeProperty ;
+    rdfs:label "pad type"@en ;
+    rdfs:domain cmpo:PolishingPad ;
+    rdfs:range xsd:string .
+
+cmpo:partOfService a owl:ObjectProperty ;
+    rdfs:label "part of service"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:Service .
+
+cmpo:polishingDuration a owl:DatatypeProperty ;
+    rdfs:label "polishing duration"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range xsd:float .
+
+cmpo:polishingEndTime a owl:DatatypeProperty ;
+    rdfs:label "polishing end time"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range xsd:dateTime .
+
+cmpo:polishingStartTime a owl:DatatypeProperty ;
+    rdfs:label "polishing start time"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range xsd:dateTime .
+
+cmpo:prestonCoefficient a owl:DatatypeProperty ;
+    rdfs:label "Preston coefficient"@en ;
+    rdfs:domain cmpo:PrestonModel ;
+    rdfs:range xsd:float .
+
+cmpo:primaryMaterial a owl:ObjectProperty ;
+    rdfs:label "primary material"@en ;
+    rdfs:domain cmpo:MaterialSelectivity ;
+    rdfs:range cmpo:Material .
+
+cmpo:qualificationStatus a owl:DatatypeProperty ;
+    rdfs:label "qualification status"@en ;
+    rdfs:domain cmpo:Tool ;
+    rdfs:range xsd:string .
+
+cmpo:rawTimestamp a owl:DatatypeProperty ;
+    rdfs:label "raw timestamp"@en ;
+    rdfs:domain cmpo:CMPObservation ;
+    rdfs:range xsd:decimal ;
+    skos:altLabel "TIMESTAMP"@en .
+
+cmpo:responsibleFor a owl:ObjectProperty ;
+    rdfs:label "responsible for"@en ;
+    rdfs:domain cmpo:Agent .
+
+cmpo:runsOnPlaten a owl:ObjectProperty ;
+    rdfs:label "runs on platen"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:Platen .
+
+cmpo:seasoningDate a owl:DatatypeProperty ;
+    rdfs:label "seasoning date"@en ;
+    rdfs:domain cmpo:Tool ;
+    rdfs:range xsd:dateTime .
+
+cmpo:secondaryMaterial a owl:ObjectProperty ;
+    rdfs:label "secondary material"@en ;
+    rdfs:domain cmpo:MaterialSelectivity ;
+    rdfs:range cmpo:Material .
+
+cmpo:selectivityRatio a owl:DatatypeProperty ;
+    rdfs:label "selectivity ratio"@en ;
+    rdfs:domain cmpo:MaterialSelectivity ;
+    rdfs:range xsd:float .
+
+cmpo:setPointOf a owl:ObjectProperty ;
+    rdfs:label "set-point of"@en ;
+    rdfs:domain cmpo:SetPoint ;
+    rdfs:range cmpo:CMPParameter .
+
+cmpo:setPointValue a owl:DatatypeProperty ;
+    rdfs:label "set-point value"@en ;
+    rdfs:domain cmpo:SetPoint ;
+    rdfs:range xsd:float .
+
+cmpo:slurryBatch a owl:DatatypeProperty ;
+    rdfs:label "slurry batch"@en ;
+    rdfs:domain cmpo:Slurry ;
+    rdfs:range xsd:string .
+
+cmpo:slurryDilutionRatio a owl:DatatypeProperty ;
+    rdfs:label "slurry dilution ratio"@en ;
+    rdfs:domain cmpo:Slurry ;
+    rdfs:range xsd:float .
+
+cmpo:slurryName a owl:DatatypeProperty ;
+    rdfs:label "slurry name"@en ;
+    rdfs:domain cmpo:Slurry ;
+    rdfs:range xsd:string .
+
+cmpo:spcTargetValue a owl:DatatypeProperty ;
+    rdfs:label "SPC target value"@en ;
+    rdfs:domain cmpo:SPCLimit ;
+    rdfs:range xsd:float .
+
+cmpo:stageLabel a owl:DatatypeProperty ;
+    rdfs:label "stage label"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range xsd:string ;
+    skos:altLabel "STAGE"@en .
+
+cmpo:stepIndex a owl:DatatypeProperty,
+        owl:FunctionalProperty ;
+    rdfs:label "step index"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range xsd:integer .
+
+cmpo:targetLayerThickness a owl:DatatypeProperty ;
+    rdfs:label "target layer thickness"@en ;
+    rdfs:domain cmpo:ProcessCard ;
+    rdfs:range xsd:float .
+
+cmpo:targetRemovalAmount a owl:DatatypeProperty ;
+    rdfs:label "target removal amount"@en ;
+    rdfs:domain cmpo:ProcessCard ;
+    rdfs:range xsd:float .
+
+cmpo:targetUniformity a owl:DatatypeProperty ;
+    rdfs:label "target uniformity"@en ;
+    rdfs:domain cmpo:ProcessCard ;
+    rdfs:range xsd:float .
+
+cmpo:targetsSide a owl:ObjectProperty ;
+    rdfs:label "targets side"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:WaferSide .
+
+cmpo:thickness a owl:DatatypeProperty ;
+    rdfs:label "thickness"@en ;
+    rdfs:range xsd:float .
+
+cmpo:toolId a owl:DatatypeProperty ;
+    rdfs:label "tool ID"@en ;
+    rdfs:domain cmpo:Tool ;
+    rdfs:range xsd:string ;
+    skos:altLabel "MACHINE_ID"@en .
+
+cmpo:tracksComponent a owl:ObjectProperty ;
+    rdfs:label "tracks component"@en ;
+    rdfs:domain cmpo:UsageTracking ;
+    rdfs:range cmpo:ToolComponent .
+
+cmpo:undergoesQualification a owl:ObjectProperty ;
+    rdfs:label "undergoes qualification"@en ;
+    rdfs:domain cmpo:Tool ;
+    rdfs:range cmpo:ToolQualification .
+
+cmpo:uniformityTolerance a owl:DatatypeProperty ;
+    rdfs:label "uniformity tolerance"@en ;
+    rdfs:domain cmpo:ProcessCard ;
+    rdfs:range xsd:float .
+
+cmpo:upperControlLimit a owl:DatatypeProperty ;
+    rdfs:label "upper control limit"@en ;
+    rdfs:domain cmpo:SPCLimit ;
+    rdfs:range xsd:float .
+
+cmpo:upperSpecLimit a owl:DatatypeProperty ;
+    rdfs:label "upper specification limit"@en ;
+    rdfs:domain cmpo:SPCLimit ;
+    rdfs:range xsd:float .
+
+cmpo:usageCount a owl:DatatypeProperty ;
+    rdfs:label "usage count"@en ;
+    rdfs:domain cmpo:UsageTracking ;
+    rdfs:range xsd:float .
+
+cmpo:usageTime a owl:DatatypeProperty ;
+    rdfs:label "usage time"@en ;
+    rdfs:domain cmpo:UsageTracking ;
+    rdfs:range xsd:float .
+
+cmpo:usageType a owl:DatatypeProperty ;
+    rdfs:label "usage type"@en ;
+    rdfs:domain cmpo:UsageTracking ;
+    rdfs:range xsd:string .
+
+cmpo:usedSlurry a owl:ObjectProperty ;
+    rdfs:label "used slurry"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:Slurry .
+
+cmpo:usesEPDMethod a owl:ObjectProperty ;
+    rdfs:label "uses EPD method"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:EPDMethod .
+
+cmpo:usesPrestonModel a owl:ObjectProperty ;
+    rdfs:label "uses Preston model"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:PrestonModel .
+
+cmpo:usesRTRControl a owl:ObjectProperty ;
+    rdfs:label "uses run-to-run control"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:RunToRunControl .
+
+cmpo:usesRecipe a owl:ObjectProperty ;
+    rdfs:label "uses recipe"@en ;
+    rdfs:domain cmpo:PolishingStep ;
+    rdfs:range cmpo:Recipe .
+
+cmpo:windowMaxValue a owl:DatatypeProperty ;
+    rdfs:label "window maximum value"@en ;
+    rdfs:domain cmpo:ProcessWindow ;
+    rdfs:range xsd:float .
+
+cmpo:windowMinValue a owl:DatatypeProperty ;
+    rdfs:label "window minimum value"@en ;
+    rdfs:domain cmpo:ProcessWindow ;
+    rdfs:range xsd:float .
+
+cmpo:zonePosition a owl:DatatypeProperty ;
+    rdfs:label "zone position"@en ;
+    rdfs:domain cmpo:PressureZone ;
+    rdfs:range xsd:integer .
+
+cmpo:Chamber a owl:Class ;
+    rdfs:label "Chamber"@en ;
+    rdfs:subClassOf cmpo:ToolComponent .
+
+cmpo:DegreeCelsius a cmpo:Unit ;
+    rdfs:label "Degree Celsius"@en ;
+    ns1:hasSymbol "°C" ;
+    owl:sameAs <http://qudt.org/vocab/unit/DEG_C> .
+
+cmpo:MaterialRemovalRate a owl:Class ;
+    rdfs:label "Material Removal Rate"@en ;
+    rdfs:subClassOf cmpo:CMPParameter ;
+    skos:altLabel "MRR"@en,
+        "Removal Rate"@en ;
+    cmpo:canonicalUnit cmpo:NanometerPerMinute .
+
+cmpo:MeterPerSecond a cmpo:Unit ;
+    rdfs:label "Meter per Second"@en ;
+    ns1:hasSymbol "m/s" ;
+    owl:sameAs <http://qudt.org/vocab/unit/M-PER-SEC> .
+
+cmpo:MilliliterPerMinute a cmpo:Unit ;
+    rdfs:label "Milliliter per Minute"@en ;
+    ns1:hasSymbol "ml/min" ;
+    owl:sameAs <http://qudt.org/vocab/unit/MilliL-PER-MIN> .
+
+cmpo:Nanometer a cmpo:Unit ;
+    rdfs:label "Nanometer"@en ;
+    ns1:hasSymbol "nm" ;
+    owl:sameAs <http://qudt.org/vocab/unit/NanoM> .
+
+cmpo:NanometerPerMinute a cmpo:Unit ;
+    rdfs:label "Nanometer per Minute"@en ;
+    ns1:hasSymbol "nm/min" ;
+    owl:sameAs <http://qudt.org/vocab/unit/NanoM-PER-MIN> .
+
+cmpo:Newton a cmpo:Unit ;
+    rdfs:label "Newton"@en ;
+    ns1:hasSymbol "N" ;
+    owl:sameAs <http://qudt.org/vocab/unit/N> .
+
+cmpo:PSI a cmpo:Unit ;
+    rdfs:label "Pounds per Square Inch"@en ;
+    ns1:hasSymbol "psi" ;
+    owl:sameAs <http://qudt.org/vocab/unit/PSI> .
+
+cmpo:RPM a cmpo:Unit ;
+    rdfs:label "Revolutions per Minute"@en ;
+    ns1:hasSymbol "rpm" ;
+    owl:sameAs <http://qudt.org/vocab/unit/REV-PER-MIN> .
+
+cmpo:Service a owl:Class ;
+    rdfs:label "Service"@en .
+
+cmpo:SlurryChemistry a owl:Class ;
+    rdfs:label "Slurry Chemistry"@en .
+
+cmpo:SlurryPipe a owl:Class ;
+    rdfs:label "Slurry Pipe"@en ;
+    rdfs:subClassOf cmpo:ToolComponent ;
+    skos:altLabel "Slurry Delivery Pipe"@en,
+        "Slurry Line"@en .
+
+cmpo:Temperature a owl:Class ;
+    rdfs:label "Temperature"@en ;
+    rdfs:subClassOf cmpo:CMPParameter ;
+    cmpo:canonicalUnit cmpo:DegreeCelsius .
+
+cmpo:ToolQualification a owl:Class ;
+    rdfs:label "Tool Qualification"@en .
+
+cmpo:hasPressureZone a owl:ObjectProperty ;
+    rdfs:label "has pressure zone"@en ;
+    rdfs:domain cmpo:Carrier ;
+    rdfs:range cmpo:PressureZone .
+
+cmpo:isMountedOn a owl:ObjectProperty ;
+    rdfs:label "is mounted on"@en ;
+    rdfs:domain cmpo:PolishingPad ;
+    rdfs:range cmpo:Platen .
+
+cmpo:usageId a owl:DatatypeProperty ;
+    rdfs:label "usage ID"@en ;
+    rdfs:domain cmpo:UsageTracking ;
+    rdfs:range xsd:string .
+
+cmpo:Carrier a owl:Class ;
+    rdfs:label "Carrier"@en ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:minCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onProperty cmpo:hasPressureZone ],
+        cmpo:ToolComponent ;
+    skos:altLabel "Head"@en,
+        "Polishing Head"@en,
+        "Wafer Head"@en .
+
+cmpo:ConditionerDisc a owl:Class ;
+    rdfs:label "Conditioner Disc"@en ;
+    rdfs:subClassOf cmpo:Consumable .
+
+cmpo:CrystallographicOrientation a owl:Class ;
+    rdfs:label "Crystallographic Orientation"@en .
+
+cmpo:EndPointDetection a owl:Class ;
+    rdfs:label "End-Point Detection"@en .
+
+cmpo:EnvironmentalParameter a owl:Class ;
+    rdfs:label "Environmental Parameter"@en ;
+    rdfs:subClassOf cmpo:CMPParameter ;
+    skos:altLabel "Cleanroom Parameter"@en .
+
+cmpo:Layer a owl:Class ;
+    rdfs:label "Layer"@en .
+
+cmpo:Project a owl:Class ;
+    rdfs:label "Project"@en .
+
+cmpo:Recipe a owl:Class ;
+    rdfs:label "Recipe"@en ;
+    rdfs:subClassOf sosa:Procedure .
+
+cmpo:Agent a owl:Class ;
+    rdfs:label "Agent"@en .
+
+cmpo:Conditioner a owl:Class ;
+    rdfs:label "Conditioner"@en ;
+    rdfs:subClassOf cmpo:ToolComponent ;
+    skos:altLabel "Dresser"@en,
+        "Pad Conditioner"@en .
+
+cmpo:DefectType a owl:Class ;
+    rdfs:label "Defect Type"@en .
+
+cmpo:Equipment a owl:Class ;
+    rdfs:label "Equipment"@en ;
+    rdfs:subClassOf sosa:Platform .
+
+cmpo:MotionProfile a owl:Class ;
+    rdfs:label "Motion Profile"@en .
+
+cmpo:Percent a cmpo:Unit ;
+    rdfs:label "Percent"@en ;
+    ns1:hasSymbol "%" ;
+    owl:sameAs <http://qudt.org/vocab/unit/PERCENT> .
+
+cmpo:Platen a owl:Class ;
+    rdfs:label "Platen"@en ;
+    rdfs:subClassOf cmpo:ToolComponent ;
+    skos:altLabel "Polishing Stage"@en,
+        "Polishing Table"@en,
+        "Stage"@en .
+
+cmpo:PostCMPCleaning a owl:Class ;
+    rdfs:label "Post-CMP Cleaning"@en .
+
+cmpo:PrestonModel a owl:Class ;
+    rdfs:label "Preston Model"@en ;
+    skos:altLabel "Preston Equation"@en .
+
+cmpo:ProcessWindow a owl:Class ;
+    rdfs:label "Process Window"@en .
+
+cmpo:Role a owl:Class ;
+    rdfs:label "Role"@en .
+
+cmpo:RunToRunControl a owl:Class ;
+    rdfs:label "Run-to-Run Control"@en .
+
+cmpo:SetPoint a owl:Class ;
+    rdfs:label "Set Point"@en .
+
+cmpo:SlurryFlowRate a owl:Class ;
+    rdfs:label "Slurry Flow Rate"@en ;
+    rdfs:subClassOf cmpo:CMPParameter ;
+    skos:altLabel "Slurry Flow"@en ;
+    cmpo:canonicalUnit cmpo:MilliliterPerMinute .
+
+cmpo:WaferNotch a owl:Class ;
+    rdfs:label "Wafer Notch"@en .
+
+cmpo:WaferSide a owl:Class ;
+    rdfs:label "Wafer Side"@en .
+
+cmpo:WaferState a owl:Class ;
+    rdfs:label "Wafer State"@en ;
+    rdfs:subClassOf sosa:FeatureOfInterest .
+
+cmpo:AbrasiveType a owl:Class ;
+    rdfs:label "Abrasive Type"@en .
+
+cmpo:CMPObservation a owl:Class ;
+    rdfs:label "CMP Observation"@en ;
+    rdfs:subClassOf sosa:Observation .
+
+cmpo:CMPToolType a owl:Class ;
+    rdfs:label "CMP Tool Type"@en .
+
+cmpo:EPDMethod a owl:Class ;
+    rdfs:label "EPD Method"@en ;
+    rdfs:subClassOf cmpo:EndPointDetection .
+
+cmpo:LotType a owl:Class ;
+    rdfs:label "Lot Type"@en .
+
+cmpo:MaterialSelectivity a owl:Class ;
+    rdfs:label "Material Selectivity"@en .
+
+cmpo:Velocity a owl:Class ;
+    rdfs:label "Velocity"@en ;
+    rdfs:subClassOf cmpo:CMPParameter ;
+    skos:altLabel "Rotation Speed"@en ;
+    cmpo:canonicalUnit cmpo:RPM .
+
+cmpo:WaferQualityParameter a owl:Class ;
+    rdfs:label "Wafer Quality Parameter"@en ;
+    rdfs:subClassOf cmpo:CMPParameter .
+
+cmpo:ConditioningParameter a owl:Class ;
+    rdfs:label "Conditioning Parameter"@en ;
+    rdfs:subClassOf cmpo:CMPParameter ;
+    skos:altLabel "Conditioning"@en .
+
+cmpo:Lot a owl:Class ;
+    rdfs:label "Wafer Lot"@en ;
+    rdfs:subClassOf sosa:FeatureOfInterest .
+
+cmpo:Material a owl:Class ;
+    rdfs:label "Material"@en .
+
+cmpo:MetrologyTool a owl:Class ;
+    rdfs:label "Metrology Tool"@en ;
+    rdfs:subClassOf cmpo:Tool .
+
+cmpo:PolishingMode a owl:Class ;
+    rdfs:label "Polishing Mode"@en .
+
+cmpo:ProcessCard a owl:Class ;
+    rdfs:label "Process Card"@en .
+
+cmpo:UsageParameter a owl:Class ;
+    rdfs:label "Usage Parameter"@en ;
+    rdfs:subClassOf cmpo:CMPParameter ;
+    skos:altLabel "Pad Lifetime"@en .
+
+cmpo:UsageTracking a owl:Class ;
+    rdfs:label "Usage Tracking"@en ;
+    owl:hasKey ( cmpo:usageId ) .
+
+cmpo:CMPDefect a owl:Class ;
+    rdfs:label "CMP Defect"@en ;
+    rdfs:subClassOf cmpo:DefectType .
+
+cmpo:ChemicalAdditive a owl:Class ;
+    rdfs:label "Chemical Additive"@en .
+
+cmpo:SPCLimit a owl:Class ;
+    rdfs:label "SPC Limit"@en .
+
+cmpo:GroovePattern a owl:Class ;
+    rdfs:label "Groove Pattern"@en .
+
+cmpo:Slurry a owl:Class ;
+    rdfs:label "Slurry"@en ;
+    rdfs:subClassOf cmpo:Consumable .
+
+cmpo:SlurryChemistryParameter a owl:Class ;
+    rdfs:label "Slurry Chemistry Parameter"@en ;
+    rdfs:subClassOf cmpo:CMPParameter .
+
+cmpo:Pressure a owl:Class ;
+    rdfs:label "Pressure"@en ;
+    rdfs:subClassOf cmpo:CMPParameter ;
+    cmpo:canonicalUnit cmpo:PSI .
+
+cmpo:PressureZone a owl:Class ;
+    rdfs:label "Pressure Zone"@en ;
+    rdfs:subClassOf cmpo:ToolComponent .
+
+cmpo:Tool a owl:Class ;
+    rdfs:label "Tool"@en ;
+    rdfs:subClassOf cmpo:Equipment ;
+    skos:altLabel "Machine"@en .
+
+cmpo:PolishingPad a owl:Class ;
+    rdfs:label "Polishing Pad"@en ;
+    rdfs:subClassOf cmpo:Consumable .
+
+cmpo:ToolComponent a owl:Class ;
+    rdfs:label "Tool Component"@en ;
+    rdfs:subClassOf cmpo:Equipment .
+
+cmpo:Consumable a owl:Class ;
+    rdfs:label "Consumable"@en ;
+    rdfs:subClassOf cmpo:ToolComponent .
+
+cmpo:CMPParameter a owl:Class ;
+    rdfs:label "CMP Parameter"@en ;
+    rdfs:subClassOf sosa:ObservableProperty .
+
+cmpo:Unit a owl:Class ;
+    rdfs:label "Unit"@en ;
+    rdfs:subClassOf ns1:Unit .
+
+cmpo:Wafer a owl:Class ;
+    rdfs:label "Wafer"@en ;
+    rdfs:subClassOf sosa:FeatureOfInterest .
+
+cmpo:PolishingStep a owl:Class ;
+    rdfs:label "Polishing Step"@en ;
+    skos:altLabel "Step"@en,
+        "Task"@en .
+

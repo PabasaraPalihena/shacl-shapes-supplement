@@ -1,0 +1,35 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_5_Shape a sh:NodeShape ;
+    rdfs:label "Does the observation's wafer equal the input wafer of its step?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:property [
+        sh:path sosa:hasFeatureOfInterest ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class cmpo:Wafer ;
+        sh:message "Each CMP observation must identify exactly one wafer as its feature of interest."
+    ] ;
+    sh:property [
+        sh:path ( cmpo:duringStep cmpo:hasInput ) ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class cmpo:Wafer ;
+        sh:message "The polishing step linked from the observation must have exactly one input wafer."
+    ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "The observation's wafer must equal the input wafer of its polishing step." ;
+        sh:select """
+            SELECT $this ?observationWafer ?inputWafer WHERE {
+                $this <http://www.w3.org/ns/sosa/hasFeatureOfInterest> ?observationWafer .
+                $this <https://example.org/cmpo#duringStep> ?step .
+                ?step <https://example.org/cmpo#hasInput> ?inputWafer .
+                FILTER (?observationWafer != ?inputWafer)
+            }"""
+    ] .

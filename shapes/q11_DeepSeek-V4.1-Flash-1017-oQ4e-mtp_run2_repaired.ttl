@@ -1,0 +1,17 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+inst:Question_11_Shape a sh:NodeShape ;
+    rdfs:label "Is DressingWaterStatus only 0 or 1?" ;
+    sh:targetClass cmpo:DressingWaterStatus ;
+    sh:property [
+        sh:path cmpo:hasStatus ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:in ( "0" "1" ) ;
+        sh:message "DressingWaterStatus must have exactly one status value of 0 or 1."
+    ] .

@@ -1,0 +1,28 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_10_Shape a sh:NodeShape ;
+    rdfs:label "Does any usage counter decrease within a step?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        rdfs:label "Does any usage counter decrease within a step?" ;
+        sh:message "A usage counter observation has a lower value than an earlier observation of the same usage parameter within the same polishing step (usage counters must not decrease within a step)." ;
+        sh:select """
+            SELECT $this ?value ?earlierValue WHERE {
+                $this <https://example.org/cmpo#duringStep> ?step .
+                $this <http://www.w3.org/ns/sosa/observedProperty> ?param .
+                ?param <http://www.w3.org/2000/01/rdf-schema#subClassOf>* ?cls .
+                FILTER (?cls IN (<https://example.org/cmpo#UsageParameter>, <https://example.org/cmpo#DresserUsage>))
+                $this <http://www.w3.org/ns/sosa/hasSimpleResult> ?value .
+                $this <https://example.org/cmpo#rawTimestamp> ?t .
+                ?other <https://example.org/cmpo#duringStep> ?step .
+                ?other <http://www.w3.org/ns/sosa/observedProperty> ?param .
+                ?other <https://example.org/cmpo#rawTimestamp> ?t0 .
+                ?other <http://www.w3.org/ns/sosa/hasSimpleResult> ?earlierValue .
+                FILTER (?t0 < ?t && ?earlierValue > ?value)
+            }"""
+    ] .

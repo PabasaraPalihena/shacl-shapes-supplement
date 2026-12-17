@@ -1,0 +1,8 @@
+﻿model_requested,model_returned,access,temperature,run_1_calls_utc,run_2_calls_utc
+claude-haiku-5-5,claude-haiku-5-5,anthropic API,default (not sent),2026-12-15 16:31 to 2026-12-15 16:44,2026-12-15 19:33 to 2026-12-15 19:47
+claude-opus-5-5,claude-opus-5-5,anthropic API,default (not sent),2026-12-11 00:25 to 2026-12-11 00:38,2026-12-14 14:18 to 2026-12-14 14:34
+claude-sonnet-5-5,claude-sonnet-5-5,anthropic API,default (not sent),2026-12-15 15:41 to 2026-12-15 15:54,2026-12-15 18:53 to 2026-12-15 19:05
+DeepSeek-V4.1-Flash-1017-oQ4e-mtp,DeepSeek-V4.1-Flash-1017-oQ4e-mtp,local inference server,0,2026-12-15 20:12 to 2026-12-15 21:07,2026-12-16 17:47 to 2026-12-16 18:31
+gemma-4-26B-A4B-it-QAT-MLX-4bit,gemma-4-26B-A4B-it-QAT-MLX-4bit,local inference server,0,2026-12-10 23:42 to 2026-12-11 00:12,2026-12-14 21:06 to 2026-12-14 21:36
+gpt-5.5,gpt-5.5-2026-04-23,openai API,default (not sent),2026-12-14 22:47 to 2026-12-14 23:04,2026-12-15 17:10 to 2026-12-15 17:28
+Qwen3.6-35B-A3B-MLX-8bit,Qwen3.6-35B-A3B-MLX-8bit,local inference server,0,2026-12-15 14:53 to 2026-12-15 15:16,2026-12-15 17:54 to 2026-12-15 18:10

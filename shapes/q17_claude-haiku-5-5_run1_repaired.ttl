@@ -1,0 +1,26 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+inst:Question_17_Shape a sh:NodeShape ;
+    rdfs:label "Does the observation's tool match the step's executedOn tool?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "The tool of the CMP observation must match the tool on which its linked polishing step was executed (step executedOn tool). A missing duringStep, madeOnPlatform, or step executedOn link also violates this rule." ;
+            sh:select """
+            SELECT $this WHERE {
+                {
+                    FILTER NOT EXISTS { $this <https://example.org/cmpo#duringStep> ?s0 . }
+                } UNION {
+                    FILTER NOT EXISTS { $this <https://example.org/cmpo#madeOnPlatform> ?t0 . }
+                } UNION {
+                    $this <https://example.org/cmpo#duringStep> ?step1 .
+                    FILTER NOT EXISTS { ?step1 <https://example.org/cmpo#executedOn> ?t1 . }
+                } UNION {
+                    $this <https://example.org/cmpo#duringStep> ?step2 .
+                    ?step2 <https://example.org/cmpo#executedOn> ?stepTool .
+                    $this <https://example.org/cmpo#madeOnPlatform> ?obsTool .
+                    FILTER (?obsTool != ?stepTool)
+                }
+            }""" ] .

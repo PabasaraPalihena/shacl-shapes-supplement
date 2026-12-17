@@ -1,0 +1,13 @@
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+
+inst:Question_14_Shape a sh:NodeShape ;
+    rdfs:label "Does every observation carry a sosa:resultTime?" ;
+    sh:property [
+        sh:path sosa:resultTime ;
+        sh:minCount 1 ;
+        sh:message "Every observation must carry at least one sosa:resultTime."
+    ] ;
+    sh:targetClass sosa:Observation .

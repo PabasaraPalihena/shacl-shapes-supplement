@@ -1,0 +1,20 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_13_Shape a sh:NodeShape ;
+    rdfs:label "Is every zeta potential value below −30 mV?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Every zeta potential observation value must be below −30 mV." ;
+        sh:select """
+            SELECT $this ?value WHERE {
+                $this <http://www.w3.org/ns/sosa/observedProperty> ?param .
+                ?param <http://www.w3.org/2000/01/rdf-schema#subClassOf>* <https://example.org/cmpo#ZetaPotential> .
+                $this <http://www.w3.org/ns/sosa/hasSimpleResult> ?value .
+                FILTER (!isNumeric(?value) || ?value >= -30)
+            }"""
+    ] .

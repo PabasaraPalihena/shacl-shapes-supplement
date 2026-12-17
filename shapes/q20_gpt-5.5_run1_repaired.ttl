@@ -1,0 +1,25 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+inst:Question_20_Shape a sh:NodeShape ;
+    rdfs:label "Is every RetainingRingPressure value at or below 1,000 psi?" ;
+    sh:targetClass cmpo:SetPoint ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "RetainingRingPressure set-point values must be numeric and at or below 1,000 psi, with canonical unit PSI." ;
+        sh:select """
+            SELECT $this ?value WHERE {
+                $this <https://example.org/cmpo#setPointOf> ?param .
+                ?param <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>/<http://www.w3.org/2000/01/rdf-schema#subClassOf>* <https://example.org/cmpo#RetainingRingPressure> .
+                $this <https://example.org/cmpo#setPointValue> ?value .
+                FILTER (
+                    !isNumeric(?value)
+                    || (isNumeric(?value) && ?value > 1000)
+                    || NOT EXISTS {
+                        ?param <https://example.org/cmpo#canonicalUnit> <http://qudt.org/vocab/unit/PSI> .
+                    }
+                )
+            }"""
+    ] .

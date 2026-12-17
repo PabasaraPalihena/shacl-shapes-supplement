@@ -1,0 +1,28 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+inst:Question_8_Shape a sh:NodeShape ;
+    rdfs:label "Does machineDataId equal the chamber number?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "The machineDataId of a CMP observation must equal the chamber number of the chamber the observation was made on (and both must be present)." ;
+            sh:select """
+            SELECT $this WHERE {
+                FILTER NOT EXISTS {
+                    $this <https://example.org/cmpo#machineDataId> ?machineDataId .
+                    $this <https://example.org/cmpo#madeOnPlatform> ?chamber .
+                    ?chamber <https://example.org/cmpo#chamberNumber> ?chamberNumber .
+                    FILTER (?machineDataId = ?chamberNumber)
+                }
+            }""" ] ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "A machineDataId of a CMP observation differs from, or is incomparable with, a chamber number of its platform." ;
+            sh:select """
+            SELECT $this ?machineDataId ?chamberNumber WHERE {
+                $this <https://example.org/cmpo#machineDataId> ?machineDataId .
+                $this <https://example.org/cmpo#madeOnPlatform> ?chamber .
+                ?chamber <https://example.org/cmpo#chamberNumber> ?chamberNumber .
+                FILTER (datatype(?machineDataId) != datatype(?chamberNumber) || ?machineDataId != ?chamberNumber)
+            }""" ] .

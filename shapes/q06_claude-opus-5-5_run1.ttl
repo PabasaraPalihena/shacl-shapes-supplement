@@ -1,0 +1,14 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_6_Shape a sh:NodeShape ;
+    rdfs:label "Is every stage label either A or B?" ;
+    sh:targetClass cmpo:PolishingStep ;
+    sh:property [
+        sh:path cmpo:stageLabel ;
+        sh:in ( "A" "B" ) ;
+        sh:message "Every stage label of a polishing step must be either 'A' or 'B'."
+    ] .

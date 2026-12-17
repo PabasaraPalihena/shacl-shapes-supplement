@@ -1,0 +1,24 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_10_Shape a sh:NodeShape ;
+    rdfs:label "Does any usage counter decrease within a step?" ;
+    rdfs:comment "The schema has no direct link from UsageTracking to PolishingStep, so this shape approximates 'within a step' by comparing usage counters of UsageTracking records that track the same component, ordered by the cumulative usageTime." ;
+    sh:targetClass cmpo:UsageTracking ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "A usage counter decreases while cumulative usage time increases within the same step (decreasing usage counter detected)." ;
+        sh:select """
+            SELECT $this ?other WHERE {
+                $this <https://example.org/cmpo#usageCount> ?c1 .
+                $this <https://example.org/cmpo#usageTime> ?t1 .
+                $this <https://example.org/cmpo#tracksComponent> ?comp .
+                ?other <https://example.org/cmpo#tracksComponent> ?comp .
+                ?other <https://example.org/cmpo#usageCount> ?c2 .
+                ?other <https://example.org/cmpo#usageTime> ?t2 .
+                FILTER ( ?other != $this && ?t1 < ?t2 && ?c2 < ?c1 )
+            }"""
+    ) .

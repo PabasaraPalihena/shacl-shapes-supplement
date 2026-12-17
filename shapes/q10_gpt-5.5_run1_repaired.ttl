@@ -1,0 +1,47 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+inst:Question_10_Shape a sh:NodeShape ;
+    rdfs:label "Does any usage counter decrease within a step?" ;
+    sh:targetClass cmpo:CMPObservation, cmpo:UsageTracking ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "A usage counter must not decrease within the same polishing step." ;
+        sh:select """
+            SELECT $this ?step ?usageId ?previousObservation ?previousTime ?time ?previousValue ?value WHERE {
+                $this <https://example.org/cmpo#duringStep> ?step .
+                $this <https://example.org/cmpo#usageId> ?usageId .
+                $this <https://example.org/cmpo#usageTime> ?time .
+                $this <https://example.org/cmpo#usageCount> ?value .
+
+                ?previousObservation <https://example.org/cmpo#duringStep> ?step .
+                ?previousObservation <https://example.org/cmpo#usageId> ?usageId .
+                ?previousObservation <https://example.org/cmpo#usageTime> ?previousTime .
+                ?previousObservation <https://example.org/cmpo#usageCount> ?previousValue .
+
+                FILTER (
+                    ?previousObservation != $this &&
+                    isNumeric(?previousTime) &&
+                    isNumeric(?time) &&
+                    isNumeric(?previousValue) &&
+                    isNumeric(?value) &&
+                    ?previousTime < ?time &&
+                    ?value < ?previousValue
+                )
+
+                FILTER NOT EXISTS {
+                    ?betweenObservation <https://example.org/cmpo#duringStep> ?step .
+                    ?betweenObservation <https://example.org/cmpo#usageId> ?usageId .
+                    ?betweenObservation <https://example.org/cmpo#usageTime> ?betweenTime .
+                    FILTER (
+                        ?betweenObservation != $this &&
+                        ?betweenObservation != ?previousObservation &&
+                        isNumeric(?betweenTime) &&
+                        ?previousTime < ?betweenTime &&
+                        ?betweenTime < ?time
+                    )
+                }
+            }"""
+    ] .

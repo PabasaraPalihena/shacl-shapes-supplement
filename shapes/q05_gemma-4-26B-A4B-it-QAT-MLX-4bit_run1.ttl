@@ -1,0 +1,21 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix cmpo: <https://example.org/cmpo#> .
+
+inst:Question_5_Shape a sh:NodeShape ;
+    rdfs:label "Does the observation's wafer equal the input wafer of its step?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "The observation's wafer does not match the input wafer of its associated step." ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/cmpo#duringStep> ?step .
+                ?step <https://example.org/cmpo#hasInput> ?inputWafer .
+                $this <https://example.org/cmpo#isStateOf> ?wafer .
+                FILTER (?wafer != ?inputWafer)
+            }
+        """
+    ] .

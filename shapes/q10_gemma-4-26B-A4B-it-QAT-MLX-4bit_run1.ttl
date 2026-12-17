@@ -1,0 +1,42 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+
+inst:UsageCounterDecrease_Shape a sh:NodeShape ;
+    rdfs:label "Does any usage counter decrease within a step?" ;
+    sh:targetClass cmpo:UsageTracking ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Usage counter decreased within a step." ;
+        sh:select """
+            SELECT $this ?prevValue ?currentValue WHERE {
+                $this <https://example.org/cmpo/usageId> ?usageId .
+                ?step <https://example.org/cmpo/hasStepIndex> ?stepIndex .
+                ?step <https://example.org/cmpo/hasUsageTracking> ?usage .
+                ?usage <https://example.org/cmpo/usageId> ?usageId .
+                ?usage <https://example.org/cmpo/usageCount> ?currentValue .
+                
+                {
+                    SELECT ?usage ?stepIndex ?currentValue WHERE {
+                        ?usage <https://example.org/cmpo/usageCount> ?currentValue .
+                        ?step <https://example.org/cmpo/hasUsageTracking> ?usage .
+                        ?step <https://example.org/cmpo/hasStepIndex> ?stepIndex .
+                    }
+                }
+                
+                {
+                    SELECT ?usage ?stepIndex ?prevValue WHERE {
+                        ?usage <https://example.org/cmpo/usageCount> ?prevValue .
+                        ?step <https://example.org/cmpo/hasUsageTracking> ?usage .
+                        ?step <https://example.org/cmpo/hasStepIndex> ?stepIndex .
+                        FILTER (?stepIndex > 0)
+                    }
+                }
+                
+                FILTER (?currentValue < ?prevValue)
+            }
+        """
+    ] .

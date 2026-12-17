@@ -1,0 +1,16 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+inst:Question_18_Shape a sh:NodeShape ;
+    rdfs:label "Is every chamber linked to its tool by cmpo:hasToolComponent?" ;
+    sh:targetClass cmpo:Chamber ;
+    sh:property [
+        sh:path [ sh:inversePath cmpo:hasToolComponent ] ;
+        sh:qualifiedValueShape [
+            sh:class cmpo:Tool
+        ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "Every chamber must be linked from at least one tool using cmpo:hasToolComponent."
+    ] .

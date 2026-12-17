@@ -1,0 +1,14 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+inst:Question_6_Shape a sh:NodeShape ;
+    rdfs:label "Is every stage label either A or B?" ;
+    sh:targetSubjectsOf cmpo:stageLabel ;
+    sh:property [ sh:path cmpo:stageLabel ;
+            sh:datatype xsd:string ;
+            sh:in ( "A" "B" ) ;
+            sh:message "Every stage label must be either A or B." ] .

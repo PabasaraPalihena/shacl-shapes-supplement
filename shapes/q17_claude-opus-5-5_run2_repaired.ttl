@@ -1,0 +1,18 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+inst:Question_17_Shape a sh:NodeShape ;
+    rdfs:label "Does the observation's tool match the step's executedOn tool?" ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "The tool (platform) on which the CMP observation was made does not match the tool on which its polishing step was executed (cmpo:executedOn)." ;
+            sh:select """
+            SELECT $this ?value ?step WHERE {
+                $this <https://example.org/cmpo#madeOnPlatform> ?value .
+                $this <https://example.org/cmpo#duringStep> ?step .
+                FILTER NOT EXISTS {
+                    ?step <https://example.org/cmpo#executedOn> ?value .
+                }
+            }""" ] ;
+    sh:targetClass cmpo:CMPObservation .

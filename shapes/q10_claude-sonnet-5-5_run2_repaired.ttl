@@ -1,0 +1,23 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+inst:Question_10_Shape a sh:NodeShape ;
+    rdfs:label "Does any usage counter decrease within a step?" ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            rdfs:label "Does any usage counter decrease within a step?" ;
+            sh:message "A usage counter observation has a lower value than an earlier observation of the same tracked component within the same polishing step (usage counters must not decrease within a step)." ;
+            sh:select """
+            SELECT $this ?value ?earlierValue WHERE {
+                $this <https://example.org/cmpo#duringStep> ?step .
+                $this <https://example.org/cmpo#tracksComponent> ?comp .
+                $this <https://example.org/cmpo#usageCount> ?value .
+                $this <https://example.org/cmpo#rawTimestamp> ?t .
+                ?other <https://example.org/cmpo#duringStep> ?step .
+                ?other <https://example.org/cmpo#tracksComponent> ?comp .
+                ?other <https://example.org/cmpo#rawTimestamp> ?t0 .
+                ?other <https://example.org/cmpo#usageCount> ?earlierValue .
+                FILTER (?other != $this && ?t0 < ?t && ?earlierValue > ?value)
+            }""" ] ;
+    sh:targetClass cmpo:CMPObservation .

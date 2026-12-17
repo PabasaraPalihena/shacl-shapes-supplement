@@ -1,0 +1,34 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+inst:Question_8_Shape a sh:NodeShape ;
+    rdfs:label "Does machineDataId equal the chamber number?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:property [
+        sh:path cmpo:machineDataId ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:message "Each CMP observation must have exactly one integer machineDataId."
+    ] ;
+    sh:property [
+        sh:path ( cmpo:madeOnPlatform cmpo:chamberNumber ) ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:message "Each CMP observation must have exactly one integer chamber number via madeOnPlatform."
+    ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "The machineDataId of a CMP observation must equal the chamber number of the chamber on which the observation was made." ;
+        sh:select """
+            SELECT $this ?machineDataId ?chamberNumber WHERE {
+                $this <https://example.org/cmpo#machineDataId> ?machineDataId .
+                $this <https://example.org/cmpo#madeOnPlatform> ?chamber .
+                ?chamber <https://example.org/cmpo#chamberNumber> ?chamberNumber .
+                FILTER (?machineDataId != ?chamberNumber)
+            }"""
+    ] .

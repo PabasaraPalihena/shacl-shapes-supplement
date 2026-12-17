@@ -1,0 +1,20 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+inst:Question_18_Shape a sh:NodeShape ;
+    rdfs:label "Is every chamber linked to its tool by cmpo:hasToolComponent?" ;
+    sh:targetClass cmpo:Chamber ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Every chamber must be linked to its tool by cmpo:hasToolComponent (at least one cmpo:Tool must have this chamber as a tool component)." ;
+        sh:select """
+            SELECT $this WHERE {
+                FILTER NOT EXISTS {
+                    ?tool <https://example.org/cmpo#hasToolComponent> $this .
+                    ?tool <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>/<http://www.w3.org/2000/01/rdf-schema#subClassOf>* <https://example.org/cmpo#Tool> .
+                }
+            }"""
+    ] .

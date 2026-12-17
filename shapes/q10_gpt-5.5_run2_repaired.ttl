@@ -1,0 +1,31 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+inst:Question_10_Shape a sh:NodeShape ;
+    rdfs:label "Does any usage counter decrease within a step?" ;
+    sh:targetClass cmpo:CMPObservation, cmpo:UsageTracking ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "A usage counter must not decrease between observations of the same usage counter within the same polishing step." ;
+        sh:select """
+            SELECT $this ?step ?usageId ?component ?usageType ?previousObservation ?previousValue ?currentValue WHERE {
+                $this <https://example.org/cmpo#duringStep> ?step .
+                $this <https://example.org/cmpo#usageId> ?usageId .
+                $this <https://example.org/cmpo#tracksComponent> ?component .
+                $this <https://example.org/cmpo#usageType> ?usageType .
+                $this <https://example.org/cmpo#usageCount> ?currentValue .
+                $this <https://example.org/cmpo#rawTimestamp> ?currentTimestamp .
+
+                ?previousObservation <https://example.org/cmpo#duringStep> ?step .
+                ?previousObservation <https://example.org/cmpo#usageId> ?usageId .
+                ?previousObservation <https://example.org/cmpo#tracksComponent> ?component .
+                ?previousObservation <https://example.org/cmpo#usageType> ?usageType .
+                ?previousObservation <https://example.org/cmpo#usageCount> ?previousValue .
+                ?previousObservation <https://example.org/cmpo#rawTimestamp> ?previousTimestamp .
+
+                FILTER (?previousObservation != $this)
+                FILTER (isNumeric(?previousTimestamp) && isNumeric(?currentTimestamp) && isNumeric(?previousValue) && isNumeric(?currentValue) && ?previousTimestamp < ?currentTimestamp && ?currentValue < ?previousValue)
+            }"""
+    ] .

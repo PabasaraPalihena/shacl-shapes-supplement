@@ -1,0 +1,22 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+
+inst:Question_19_Shape a sh:NodeShape ;
+    rdfs:label "Does every polishing step have its sensor time series?" ;
+    sh:targetClass cmpo:PolishingStep ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Every polishing step must have at least one associated CMP observation (sensor time series)." ;
+        sh:select """
+            SELECT $this WHERE {
+                $this a <https://example.org/cmpo#PolishingStep> .
+                FILTER NOT EXISTS {
+                    $this <https://example.org/cmpo#duringStep> ?obs .
+                    ?obs a <http://www.w3.org/ns/sosa/Observation> .
+                }
+            }"""
+    ] .

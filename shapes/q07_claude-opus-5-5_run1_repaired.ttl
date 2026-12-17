@@ -1,0 +1,18 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+inst:Question_7_Shape a sh:NodeShape ;
+    rdfs:label "Is every wafer ID unique?" ;
+    sh:targetClass cmpo:Wafer ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "Wafer ID {?id} is not unique: it is shared with another wafer ({?other})." ;
+            sh:select """
+            SELECT $this ?id ?other WHERE {
+                $this <https://example.org/cmpo#hasWaferId> ?id .
+                ?other <https://example.org/cmpo#hasWaferId> ?id .
+                FILTER (?other != $this)
+                ?other <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>/<http://www.w3.org/2000/01/rdf-schema#subClassOf>* <https://example.org/cmpo#Wafer> .
+            }""" ] .

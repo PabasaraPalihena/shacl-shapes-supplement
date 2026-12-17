@@ -1,0 +1,24 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_7_Shape a sh:NodeShape ;
+    rdfs:label "Is every wafer ID unique?" ;
+    sh:targetClass cmpo:Wafer ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Every wafer ID must be unique across all wafers." ;
+        sh:select """
+            SELECT $this ?id WHERE {
+                $this <https://example.org/cmpo#hasWaferId> ?id .
+                {
+                    SELECT ?id WHERE {
+                        ?wafer <https://example.org/cmpo#hasWaferId> ?id .
+                    }
+                    GROUP BY ?id
+                    HAVING (COUNT(DISTINCT ?wafer) > 1)
+                }
+            }
+        """
+    ] .

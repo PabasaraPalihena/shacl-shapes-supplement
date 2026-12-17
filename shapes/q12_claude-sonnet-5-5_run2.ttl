@@ -1,0 +1,20 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_12_Shape a sh:NodeShape ;
+    rdfs:label "Is every slurry pH value within 0–14?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Every slurry pH observation value must be a numeric value within the range 0 to 14." ;
+        sh:select """
+            SELECT $this ?value WHERE {
+                $this <http://www.w3.org/ns/sosa/observedProperty> ?param .
+                ?param <http://www.w3.org/2000/01/rdf-schema#subClassOf>* <https://example.org/cmpo#SlurryPH> .
+                $this <http://www.w3.org/ns/sosa/hasSimpleResult> ?value .
+                FILTER ( !isNumeric(?value) || ?value < 0 || ?value > 14 )
+            }"""
+    ] .

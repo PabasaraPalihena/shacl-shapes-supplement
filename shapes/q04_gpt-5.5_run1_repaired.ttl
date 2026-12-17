@@ -1,0 +1,37 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+
+inst:Question_4_Shape a sh:NodeShape ;
+    rdfs:label "Does sosa:resultTime follow the same order as cmpo:rawTimestamp?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:property [
+        sh:path cmpo:rawTimestamp ;
+        sh:minCount 1 ;
+        sh:message "Each CMP observation must have a cmpo:rawTimestamp so its ordering can be compared with sosa:resultTime."
+    ] ;
+    sh:property [
+        sh:path sosa:resultTime ;
+        sh:minCount 1 ;
+        sh:message "Each CMP observation must have a sosa:resultTime so its ordering can be compared with cmpo:rawTimestamp."
+    ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "sosa:resultTime must follow the same ordering as cmpo:rawTimestamp for CMP observations." ;
+        sh:select """
+            SELECT $this ?otherObservation ?rawTimestamp ?otherRawTimestamp ?resultTime ?otherResultTime WHERE {
+                $this <https://example.org/cmpo#rawTimestamp> ?rawTimestamp .
+                $this <http://www.w3.org/ns/sosa/resultTime> ?resultTime .
+                ?otherObservation <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://example.org/cmpo#CMPObservation> .
+                ?otherObservation <https://example.org/cmpo#rawTimestamp> ?otherRawTimestamp .
+                ?otherObservation <http://www.w3.org/ns/sosa/resultTime> ?otherResultTime .
+                FILTER ($this != ?otherObservation)
+                FILTER (
+                    (?rawTimestamp < ?otherRawTimestamp && ?resultTime >= ?otherResultTime) ||
+                    (?rawTimestamp > ?otherRawTimestamp && ?resultTime <= ?otherResultTime) ||
+                    (?rawTimestamp = ?otherRawTimestamp && ?resultTime != ?otherResultTime)
+                )
+            }"""
+    ] .

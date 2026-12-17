@@ -1,0 +1,21 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_5_Shape a sh:NodeShape ;
+    rdfs:label "Does the observation's wafer equal the input wafer of its step?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "The wafer of a CMP observation must equal the input wafer of its polishing step." ;
+        sh:select """
+            SELECT $this ?wafer ?inputWafer WHERE {
+                $this <http://www.w3.org/ns/sosa/hasFeatureOfInterest>/(<https://example.org/cmpo#isStateOf>)? ?wafer .
+                ?wafer <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>/<http://www.w3.org/2000/01/rdf-schema#subClassOf>* <https://example.org/cmpo#Wafer> .
+                $this <https://example.org/cmpo#duringStep> ?step .
+                ?step <https://example.org/cmpo#hasInput> ?inputWafer .
+                FILTER (!sameTerm(?wafer, ?inputWafer))
+            }
+        """
+    ] .

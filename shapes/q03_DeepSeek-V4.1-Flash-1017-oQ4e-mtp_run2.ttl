@@ -1,0 +1,15 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+
+inst:Question_3_Shape a sh:NodeShape ;
+    rdfs:label "Is every sosa:hasSimpleResult typed as xsd:float?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:property [
+        sh:path sosa:hasSimpleResult ;
+        sh:datatype xsd:float ;
+        sh:message "Every sosa:hasSimpleResult value of a CMP observation must be typed as xsd:float." ;
+    ] .

@@ -1,0 +1,49 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+inst:Question_4_Shape a sh:NodeShape ;
+    rdfs:label "Does sosa:resultTime follow the same order as cmpo:rawTimestamp?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:property [
+        sh:path cmpo:rawTimestamp ;
+        sh:datatype xsd:decimal ;
+        sh:message "cmpo:rawTimestamp values of CMP observations must be xsd:decimal literals."
+    ] ;
+    sh:property [
+        sh:path sosa:resultTime ;
+        sh:datatype xsd:dateTime ;
+        sh:message "sosa:resultTime values of CMP observations must be xsd:dateTime literals."
+    ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "sosa:resultTime must follow the same ordering as cmpo:rawTimestamp for CMP observations." ;
+        sh:select """
+            SELECT DISTINCT $this ?otherObservation ?rawTimestamp ?otherRawTimestamp ?resultTime ?otherResultTime WHERE {
+                $this <https://example.org/cmpo#rawTimestamp> ?rawTimestamp .
+                $this <http://www.w3.org/ns/sosa/resultTime> ?resultTime .
+
+                ?otherObservation <https://example.org/cmpo#rawTimestamp> ?otherRawTimestamp .
+                ?otherObservation <http://www.w3.org/ns/sosa/resultTime> ?otherResultTime .
+                ?otherObservation a ?otherClass .
+                ?otherClass <http://www.w3.org/2000/01/rdf-schema#subClassOf>* <https://example.org/cmpo#CMPObservation> .
+
+                FILTER ($this != ?otherObservation)
+
+                FILTER (
+                    datatype(?rawTimestamp) = <http://www.w3.org/2001/XMLSchema#decimal> &&
+                    datatype(?otherRawTimestamp) = <http://www.w3.org/2001/XMLSchema#decimal> &&
+                    datatype(?resultTime) = <http://www.w3.org/2001/XMLSchema#dateTime> &&
+                    datatype(?otherResultTime) = <http://www.w3.org/2001/XMLSchema#dateTime>
+                )
+
+                FILTER (
+                    (?rawTimestamp < ?otherRawTimestamp && ?resultTime >= ?otherResultTime) ||
+                    (?rawTimestamp > ?otherRawTimestamp && ?resultTime <= ?otherResultTime) ||
+                    (?rawTimestamp = ?otherRawTimestamp && ?resultTime != ?otherResultTime)
+                )
+            }"""
+    ] .

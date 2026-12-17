@@ -1,0 +1,20 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_17_Shape a sh:NodeShape ;
+    rdfs:label "Does the observation's tool match the step's executedOn tool?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "The tool used for the observation (madeOn) must match the tool the step was executed on (executedOn)." ;
+        sh:select """
+            SELECT $this ?obsTool ?stepTool WHERE {
+                $this cmpo:duringStep ?step .
+                $this cmpo:madeOn ?obsTool .
+                ?step cmpo:executedOn ?stepTool .
+                FILTER (?obsTool != ?stepTool)
+            }"""
+    ] .

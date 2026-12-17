@@ -1,0 +1,22 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_8_Shape a sh:NodeShape ;
+    rdfs:label "Does machineDataId equal the chamber number?" ;
+    sh:targetClass cmpo:CMPObservation ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "The machineDataId of a CMP observation must equal the chamber number of the chamber it was recorded on." ;
+        sh:select """
+            SELECT $this ?machineDataId ?chamberNumber WHERE {
+                $this <https://example.org/cmpo#machineDataId> ?machineDataId .
+                $this <https://example.org/cmpo#madeOnPlatform> ?tool .
+                ?tool <https://example.org/cmpo#hasToolComponent> ?chamber .
+                ?chamber a <https://example.org/cmpo#Chamber> .
+                ?chamber <https://example.org/cmpo#chamberNumber> ?chamberNumber .
+                FILTER (?machineDataId != ?chamberNumber)
+            }"""
+    ] .

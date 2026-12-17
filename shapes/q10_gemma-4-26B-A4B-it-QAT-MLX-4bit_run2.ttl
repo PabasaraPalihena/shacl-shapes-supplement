@@ -1,0 +1,30 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+
+inst:UsageCounterDecrease_Shape a sh:NodeShape ;
+    rdfs:label "Does any usage counter decrease within a step?" ;
+    sh:targetClass cmpo:UsageTracking ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Usage counter decreased within a step." ;
+        sh:select """
+            SELECT $this ?prevValue ?currentValue WHERE {
+                $this <https://example.org/cmpo/usageId> ?usageId .
+                ?step <https://example.org/cmpo/hasStepIndex> ?idx .
+                ?prevStep <https://example.org/cmpo/hasStepIndex> ?prevIdx .
+                FILTER (?prevIdx = ?idx - 1)
+                
+                ?step <https://example.org/cmpo/hasUsageTracking> ?prevUsage .
+                ?prevUsage <https://example.org/cmpo/usageId> ?usageId .
+                ?prevUsage <https://example.org/cmpo/usageCount> ?prevValue .
+                
+                $this <https://example.org/cmpo/usageCount> ?currentValue .
+                
+                FILTER (?currentValue < ?prevValue)
+            }
+        """
+    ] .

@@ -1,0 +1,31 @@
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+inst:Question_7_Shape a sh:NodeShape ;
+    rdfs:label "Is every wafer ID unique?" ;
+    sh:targetClass cmpo:Wafer ;
+    sh:property [
+        sh:path cmpo:hasWaferId ;
+        sh:datatype xsd:string ;
+        sh:message "Wafer ID must be a string."
+    ] ;
+    sh:property [
+        sh:path cmpo:hasWaferId ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "Wafer must have a wafer ID."
+    ] ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "Wafer ID must be unique across all wafers." ;
+            sh:select """
+            SELECT $this ?id WHERE {
+                $this <https://example.org/cmpo#hasWaferId> ?id .
+                FILTER EXISTS {
+                    ?other <https://example.org/cmpo#hasWaferId> ?id .
+                    FILTER ($this != ?other)
+                }
+            }
+            """ ] .

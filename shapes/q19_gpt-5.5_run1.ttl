@@ -1,0 +1,24 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix cmpo: <https://example.org/cmpo#> .
+@prefix inst: <https://example.org/cmpo/instance/> .
+
+inst:Question_19_Shape a sh:NodeShape ;
+    rdfs:label "Does every polishing step have its sensor time series?" ;
+    sh:targetClass cmpo:PolishingStep ;
+    sh:property [
+        sh:path [ sh:inversePath cmpo:duringStep ] ;
+        sh:qualifiedValueShape [
+            a sh:NodeShape ;
+            sh:class cmpo:CMPObservation ;
+            sh:property [
+                sh:path cmpo:rawTimestamp ;
+                sh:minCount 1 ;
+                sh:datatype xsd:decimal ;
+                sh:message "Each CMP observation in the sensor time series must have a raw timestamp."
+            ]
+        ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "Every polishing step must have at least one associated sensor time-series CMP observation."
+    ] .
